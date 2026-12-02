@@ -856,13 +856,14 @@ document.addEventListener("focusin", e => { const i=e.target; if (i && i.matches
 function abrirModal(html, onMount, refresh, fixo){
   const root = $("#modal-root"); modalFixo = !!fixo;
   root.innerHTML = `<div class="overlay" id="ov"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`;
-  $("#ov").addEventListener("mousedown", e => { if (e.target.id==="ov" && !modalFixo) fecharModal(); });
+  let mexeu=false; const md=$(".modal", root); ["input","change"].forEach(ev=>md.addEventListener(ev, ()=>{ mexeu=true; }, true)); md.addEventListener("click", e=>{ if (e.target.closest("[data-tg],[data-q],[data-k],[data-it],[data-av],[data-n],.seg button,.ap-b button")) mexeu=true; }, true);
+  $("#ov").addEventListener("mousedown", e => { if (e.target.id!=="ov" || modalFixo) return; if (mexeu){ toast("Para fechar sem salvar, toque em ✕ ou Cancelar."); return; } fecharModal(); });
   modalRefresh = refresh || null;
   if (onMount) onMount($(".modal", root));
   const f = $(".modal input, .modal select, .modal textarea", root); if (f) f.focus();
 }
 function fecharModal(){ $("#modal-root").innerHTML = ""; modalRefresh = null; modalFixo = false; }
-document.addEventListener("keydown", e => { if (e.key==="Escape" && $("#ov") && !modalFixo) fecharModal(); });
+document.addEventListener("keydown", e => { if (e.key==="Escape" && $("#ov") && !modalFixo && !$(".modal input:focus,.modal textarea:focus")) fecharModal(); });
 
 /* ---------- dados ---------- */
 let timer = null;
@@ -2334,27 +2335,30 @@ function formCli(c){
 const digitos = t => String(t||"").replace(/\D/g,"").replace(/^55(?=\d{10,11}$)/,"");
 /* ===== Cadastro do cliente: CPF (pessoa) ou CNPJ (empresa) + endereço são obrigatórios ===== */
 const UFS="AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" ");
-function htmlDadosCli(v, px){ const pj=v.pessoa==="J", e=v.endereco||{};
+/* período de teste: na nota de apanha CPF e endereço são OPCIONAIS (se preencher o CPF, ele é conferido) */
+const CLI_OPCIONAL = () => LOJISTA_TESTE;
+function htmlDadosCli(v, px){ const pj=v.pessoa==="J", e=v.endereco||{}, op=pj||CLI_OPCIONAL();
   return `<div class="f wide"><span>O cliente é *</span><div class="seg" id="${px}-pes" style="margin-top:4px"><button type="button" data-p="F" class="${pj?"":"on"}">👤 Pessoa (CPF)</button><button type="button" data-p="J" class="${pj?"on":""}">🏢 Empresa (CNPJ)</button></div></div>
-  <label class="f"><span id="${px}-docl">${pj?"CNPJ da empresa (opcional)":"CPF *"}</span><input id="${px}-doc" inputmode="numeric" value="${h(v.doc||"")}" placeholder="${pj?"00.000.000/0000-00":"000.000.000-00"}"></label>
-  <label class="f"><span id="${px}-cepl" data-t="CEP">CEP${pj?"":" *"}</span> <small class="muted">(preenche a rua sozinho)</small><input id="${px}-cep" inputmode="numeric" value="${h(e.cep||"")}" placeholder="00000-000"></label>
-  <label class="f meia"><span id="${px}-rual" data-t="Rua / avenida">Rua / avenida${pj?"":" *"}</span><input id="${px}-rua" value="${h(e.rua||"")}"></label>
-  <label class="f"><span id="${px}-nrol" data-t="Número">Número${pj?"":" *"}</span><input id="${px}-nro" value="${h(e.numero||"")}" placeholder="ou S/N"></label>
-  <label class="f"><span id="${px}-bail" data-t="Bairro">Bairro${pj?"":" *"}</span><input id="${px}-bai" value="${h(e.bairro||"")}"></label>
-  <label class="f"><span id="${px}-cidl" data-t="Cidade">Cidade${pj?"":" *"}</span><input id="${px}-cid" value="${h(e.cidade||v.cidade||"")}"></label>
+  <label class="f"><span id="${px}-docl">${pj?"CNPJ da empresa (opcional)":CLI_OPCIONAL()?"CPF (opcional)":"CPF *"}</span><input id="${px}-doc" inputmode="numeric" value="${h(v.doc||"")}" placeholder="${pj?"00.000.000/0000-00":"000.000.000-00"}"></label>
+  <label class="f"><span id="${px}-cepl" data-t="CEP">CEP${op?"":" *"}</span> <small class="muted">(preenche a rua sozinho)</small><input id="${px}-cep" inputmode="numeric" value="${h(e.cep||"")}" placeholder="00000-000"></label>
+  <label class="f meia"><span id="${px}-rual" data-t="Rua / avenida">Rua / avenida${op?"":" *"}</span><input id="${px}-rua" value="${h(e.rua||"")}"></label>
+  <label class="f"><span id="${px}-nrol" data-t="Número">Número${op?"":" *"}</span><input id="${px}-nro" value="${h(e.numero||"")}" placeholder="ou S/N"></label>
+  <label class="f"><span id="${px}-bail" data-t="Bairro">Bairro${op?"":" *"}</span><input id="${px}-bai" value="${h(e.bairro||"")}"></label>
+  <label class="f"><span id="${px}-cidl" data-t="Cidade">Cidade${op?"":" *"}</span><input id="${px}-cid" value="${h(e.cidade||v.cidade||"")}"></label>
   <label class="f">Estado *<select id="${px}-uf">${UFS.map(u=>`<option ${(e.uf||"CE")===u?"selected":""}>${u}</option>`).join("")}</select></label>
   <label class="f meia">Complemento / referência<input id="${px}-cmp" value="${h(e.comp||"")}"></label>`; }
 function lerDadosCli(m, px){ const g=k=>(($("#"+px+"-"+k,m)||{}).value||"").trim(); const pb=$("#"+px+"-pes .on",m);
   return {pessoa:pb?pb.dataset.p:"F", doc:fmtDoc(g("doc")), endereco:{cep:g("cep"), rua:g("rua"), numero:g("nro"), bairro:g("bai"), cidade:g("cid"), uf:g("uf")||"CE", comp:g("cmp")}}; }
 function faltaDadosCli(d){ const f=[], pj=d.pessoa==="J", dg=String(d.doc||"").replace(/\D/g,""), e=d.endereco||{};
   if (pj) return (dg && (!docValido(dg) || dg.length!==14)) ? ["CNPJ válido (confira os números) ou deixe em branco"] : [];  /* empresa: nada obrigatório */
+  if (CLI_OPCIONAL()){ const cp=String(e.cep||"").replace(/\D/g,""); if (dg && (!docValido(dg) || dg.length!==11)) f.push("CPF válido (confira os números) ou deixe em branco"); if (cp && cp.length!==8) f.push("CEP com 8 números ou deixe em branco"); return f; }
   if (!dg) f.push(pj?"CNPJ":"CPF"); else if (!docValido(dg) || dg.length!==(pj?14:11)) f.push((pj?"CNPJ":"CPF")+" válido (confira os números)");
   if (String(e.cep||"").replace(/\D/g,"").length!==8) f.push("CEP");
   [["rua","rua"],["numero","número da casa"],["bairro","bairro"],["cidade","cidade"]].forEach(([k,t])=>{ if (!e[k]) f.push(t); }); return f; }
 const cadastroIncompleto = c => !!c && !c.anonimizado && faltaDadosCli({pessoa:c.pessoa||"F", doc:c.doc, endereco:c.endereco||{cidade:c.cidade}}).length>0;
 function ligarDadosCli(m, px, aoMudar){ const ch=()=>{ if (aoMudar) aoMudar(lerDadosCli(m, px)); };
   $("#"+px+"-pes",m).onclick=e=>{ const b=e.target.closest("[data-p]"); if(!b) return; $("#"+px+"-pes",m).querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); const pj=b.dataset.p==="J";
-    $("#"+px+"-docl",m).textContent = pj?"CNPJ da empresa (opcional)":"CPF *"; m.querySelectorAll(`#${px}-cepl,#${px}-rual,#${px}-nrol,#${px}-bail,#${px}-cidl`).forEach(x=>{ x.textContent = x.dataset.t + (pj?"":" *"); }); $("#"+px+"-doc",m).placeholder = pj?"00.000.000/0000-00":"000.000.000-00"; ch(); };
+    $("#"+px+"-docl",m).textContent = pj?"CNPJ da empresa (opcional)":CLI_OPCIONAL()?"CPF (opcional)":"CPF *"; m.querySelectorAll(`#${px}-cepl,#${px}-rual,#${px}-nrol,#${px}-bail,#${px}-cidl`).forEach(x=>{ x.textContent = x.dataset.t + (pj||CLI_OPCIONAL()?"":" *"); }); $("#"+px+"-doc",m).placeholder = pj?"00.000.000/0000-00":"000.000.000-00"; ch(); };
   m.querySelectorAll(`[id^="${px}-"]`).forEach(i=>{ if (i.matches("input,select")) i.addEventListener("input", ch); });
   const dc=$("#"+px+"-doc",m); dc.addEventListener("blur", ()=>{ dc.value=fmtDoc(dc.value); ch(); });
   const cep=$("#"+px+"-cep",m); cep.addEventListener("input", async()=>{ const d=cep.value.replace(/\D/g,"").slice(0,8); cep.value = d.length>5?d.slice(0,5)+"-"+d.slice(5):d; if (d.length!==8) return;
@@ -3526,7 +3530,21 @@ const servTxtNota = a => a.servicoAutorizado ? a.servicoAutorizado+(a.desmontage
 const parseValor = t => { const v=Number(String(t||"").replace(/[^\d,.-]/g,"").replace(/\.(?=\d{3}(\D|$))/g,"").replace(",",".")); return isFinite(v)&&v>0?Math.round(v*100)/100:0; };
 const termoSemServico = veic => `Declaro que deixei o veículo ${veic||""} na ${nomeEmp()} para avaliação, conferi a vistoria acima e estou de acordo. Nenhum serviço foi autorizado ainda: o orçamento será passado antes de qualquer serviço.`;
 const termoDesmontagem = (veic, valor, serv) => `Autorizo a ${nomeEmp()} a fazer o seguinte serviço: ${String(serv||"serviço").replace(/^\w/,c=>c.toLowerCase())}, no veículo ${veic||""}${Number(valor)>0?", no valor de "+money(valor):", com o valor a combinar no orçamento"}. Peças e serviços a mais que forem encontrados na desmontagem serão informados no orçamento, para a minha aprovação antes de serem feitos.`;
-function novaNotaApanha(clienteId){ UI.nv = nvNovo("motor"); UI.nv.modoApanha=true; UI.nv.carro=true; if (clienteId) UI.nv.cliId=clienteId; location.hash="#novaos"; }
+const RASC_NOTA = () => "rm_rasc_nota_"+(me?me.id:"x");
+const nvSerial = n => JSON.stringify(n, (k,v)=> k==="fotos" ? [] : v instanceof Map ? {__m:[...v]} : v instanceof Set ? {__s:[...v]} : v);
+const nvDeserial = t => JSON.parse(t, (k,v)=> v && v.__m ? new Map(v.__m) : v && v.__s ? new Set(v.__s) : v);
+function nvTemConteudo(n){ if (!n || !n.modoApanha) return false; const a=n.apanha||{}; return !!(n.cliId || (n.novo&&(n.novo.nome||n.novo.telefone)) || n.veiculo || n.placa || n.motor || n.problema || a.km || a.cor || Object.keys(a.itens||{}).length || (a.avarias||[]).length || (n.fotos||[]).length); }
+let rascT=null; function guardarRascunhoNota(){ clearTimeout(rascT); rascT=setTimeout(()=>{ try{ if (UI.nv && nvTemConteudo(UI.nv)) localStorage.setItem(RASC_NOTA(), nvSerial(Object.assign({}, UI.nv, {_em:Date.now()}))); }catch(e){} }, 400); }
+function apagarRascunhoNota(){ clearTimeout(rascT); try{ localStorage.removeItem(RASC_NOTA()); }catch(e){} }
+function lerRascunhoNota(){ try{ const t=localStorage.getItem(RASC_NOTA()); if (!t) return null; const n=nvDeserial(t); if (!n || !n.modoApanha || Date.now()-(n._em||0)>3*864e5) return null; n.fotos=[]; return n; }catch(e){ return null; } }
+async function novaNotaApanha(clienteId){
+  const atual = (UI.nv && UI.nv.modoApanha && nvTemConteudo(UI.nv)) ? UI.nv : lerRascunhoNota();
+  if (atual && !clienteId){ const qual=[atual.veiculo, atual.placa].filter(Boolean).join(" ") || (atual.novo&&atual.novo.nome) || (S.clientes.find(c=>c.id===atual.cliId)||{}).nome || "sem carro ainda";
+    const cont = await perguntar(`Você tem uma nota de apanha começada e não salva (${qual}).\n\nQuer continuar ela?`, "✅ Continuar", "Começar outra");
+    const ir=()=>{ if (location.hash==="#novaos") montar(); else location.hash="#novaos"; };
+    if (cont){ UI.nv=atual; ir(); return; }
+    apagarRascunhoNota(); UI.nv = nvNovo("motor"); UI.nv.modoApanha=true; UI.nv.carro=true; ir(); return; }
+  UI.nv = nvNovo("motor"); UI.nv.modoApanha=true; UI.nv.carro=true; if (clienteId) UI.nv.cliId=clienteId; if (location.hash==="#novaos") montar(); else location.hash="#novaos"; }
 async function salvarNotaApanha(){ const n=UI.nv, b=$("#nv-salvar");
   { const cl=nvCli()||n.novo||{}; const dn=$("#as-n"), dd=$("#as-d"); if (dn && !dn.value.trim() && cl.nome) dn.value=cl.nome; if (dd && !dd.value.trim() && cl.doc) dd.value=fmtDoc(cl.doc); }
   const la = UI.nvAss ? UI.nvAss.ler() : {ok:true, ass:null}; if (!la.ok) return; const veicTxt=[n.veiculo, n.placa].filter(Boolean).join(" ");
@@ -3543,7 +3561,7 @@ async function salvarNotaApanha(){ const n=UI.nv, b=$("#nv-salvar");
         d.fotos.push({id:r.id, em, por:me.id, porNome:me.nome, etapa:"Nota de apanha"}); d.hist.push({em, porNome:me.nome, txt:"📷 Foto do carro na chegada", foto:r.id}); }catch(err){ toast("Uma foto não foi enviada. Coloque de novo em ✏️ Corrigir a vistoria."); } } }
     const ref=await db.collection("apanhas").add(d); d.id=ref.id;
     salvarCarro(S.clientes.find(x=>x.id===c.id)||c, {veiculo:d.veiculo, placa:d.placa, ano:n.apanha.ano, motor:d.motor, bateria:n.apanha.bateria||"", em:agora}).catch(()=>{});
-    UI.nv=null; location.hash="#apanhas"; setTimeout(()=>notaApanhaSucesso(d, c), 300);
+    UI.nv=null; apagarRascunhoNota(); location.hash="#apanhas"; setTimeout(()=>notaApanhaSucesso(d, c), 300);
   }catch(err){ b.disabled=false; b.textContent="🚗 Salvar nota de apanha"; erro(err); } }
 function notaApanhaSucesso(a, c){ const wa=foneWa((c||{}).telefone||a.telefone);
   const msg=`Olá, ${String(a.cliente||"").split(" ")[0]}! Aqui é ${me.nome}, da ${nomeEmp()}.\nRecebemos o seu ${a.veiculo||"veículo"}${a.placa?` (placa ${a.placa})`:""} · Nota de apanha ${codNA(a)}.\n\nVamos avaliar e mandamos o orçamento por aqui para você aprovar. 👍`;
@@ -5528,7 +5546,8 @@ const nvPecasM = n => [...(n.pecasM||[])].concat(String(n.pecasOutra||"").split(
 function nvNovo(tipo){ return {tipo:tipo||"motor", qtdP:{...QTD_PADRAO}, solta:"", soltaOutra:"", pecasM:[], pecasOutra:"", carro:false, apanha:apanhaNova(), cliId:null, novo:null, q:"", veiculo:"", placa:"", motor:"", numMotor:"", linha:"leve", problema:"", servs:new Map(), pecas:[], ent:new Set(), entObs:"", fotos:[], aprovou:null, como:"WhatsApp", quemAprov:"", previsao:"", setor:"", responsavel:"", prioridade:"normal"}; }
 const nvCli = () => UI.nv.cliId ? S.clientes.find(c=>c.id===UI.nv.cliId) : null;
 const nvTot = () => { const tab=precosDaLinha(UI.nv.linha); let t=0; UI.nv.servs.forEach((q,d)=>{ const p=tab.find(x=>x.desc===d); if (p) t+=p.valor*q; }); UI.nv.pecas.forEach(x=>t+=(Number(x.p.preco)||0)*x.q); return t; };
-SHELL.novaos = () => { if (LOJISTA_TESTE && !(UI.nv && UI.nv.modoApanha)){ UI.nv=nvNovo("motor"); UI.nv.modoApanha=true; UI.nv.carro=true; } if (!UI.nv) UI.nv = nvNovo(); const n=UI.nv, ger=direcao();
+SHELL.novaos = () => { if (LOJISTA_TESTE && !(UI.nv && UI.nv.modoApanha)){ const r=lerRascunhoNota(); if (r){ UI.nv=r; setTimeout(()=>toast("📝 Recuperei a nota de apanha que você estava fazendo."),300); } }
+  if (LOJISTA_TESTE && !(UI.nv && UI.nv.modoApanha)){ UI.nv=nvNovo("motor"); UI.nv.modoApanha=true; UI.nv.carro=true; } if (!UI.nv) UI.nv = nvNovo(); const n=UI.nv, ger=direcao();
   return `<div class="top"><button class="btn" id="nv-voltar">← Voltar</button><h1>${n.modoApanha?"🚗 Nova nota de apanha":"Nova ordem de serviço"}</h1></div>
   <div class="nv-wrap"><div class="nv">
    <div class="card nv-sec" style="padding:10px 14px"><label class="f" style="margin:0">Aberta por <span class="muted" style="font-weight:400">(preenchido pelo sistema, não dá para mudar)</span>
@@ -5635,7 +5654,7 @@ function nvCalendario(){ const n=UI.nv, w=$("#nv-cal"); if (!n||!w) return;
   w.onclick=e=>{ const b=e.target.closest("[data-cal]"); if(!b) return; const x=b.dataset.cal; if (x<P.data && !confirm2Cal(x)) return; n.previsao=x; const i=$("#nv-prev"); if (i) i.value=x; nvCalendario(); };
 }
 function confirm2Cal(){ toast("⚠️ Dia apertado: pela fila, é provável atrasar. Escolhido mesmo assim."); return true; }
-function nvAtualiza(){ if (!UI.nv || !$("#nv-tot")) return; $("#nv-tot").textContent = money(nvTot()); nvCaminho(); nvCalendario();
+function nvAtualiza(){ if (UI.nv && UI.nv.modoApanha) guardarRascunhoNota(); if (!UI.nv || !$("#nv-tot")) return; $("#nv-tot").textContent = money(nvTot()); nvCaminho(); nvCalendario();
   const c=nvCli(), v=UI.nv.novo; $("#nv-scli").innerHTML = c ? `${h(c.nome)} · ${h(c.telefone||"")}${UI.nv.motor?` · ${h(UI.nv.motor)}`:""}` : v&&v.nome ? `${h(v.nome)} · ${h(v.telefone||"")}${UI.nv.motor?` · ${h(UI.nv.motor)}`:""}` : "Cliente ainda não escolhido"; const f=nvFalta(); $("#nv-falta").textContent = f.length ? "Falta: "+f.join(", ") : UI.nv.soEntrada ? "✔ Pronto para registrar a entrada" : "✔ Orçamento completo"; $("#nv-ok").disabled = !!f.length || !!UI.nv.soEntrada; $("#nv-salvar").disabled = !!f.length;
   $("#nv-salvar").textContent = UI.nv.modoApanha ? "🚗 Salvar nota de apanha" : UI.nv.soEntrada ? "📥 Registrar a entrada" : "💾 Salvar orçamento"; $("#nv-ok").style.display = UI.nv.soEntrada||UI.nv.modoApanha ? "none" : ""; { const nx=$("#nv-ok").nextElementSibling; if (nx) nx.style.display = UI.nv.soEntrada||UI.nv.modoApanha ? "none" : ""; } if (UI.nv.modoApanha && f.length===0) $("#nv-falta").textContent="✔ Pronto para salvar a nota de apanha"; }
 async function nvSalvarCliente(silencioso){
@@ -5706,8 +5725,8 @@ function nvRenderApr(){ const n=UI.nv; if (!$("#nv-aprx")) return;
 BIND.novaos = () => {
   const n=UI.nv;
   $("#nv-voltar").onclick=$("#nv-can").onclick=()=>{ const sujo=n.cliId||n.novo||n.servs.size||n.motor; const cliOk=n.novo&&n.novo.nome.trim()&&n.novo.telefone;
-    const sai=async()=>{ if (cliOk){ try{ await nvSalvarCliente(true); toast("O cliente ficou salvo."); }catch(e){} } UI.nv=null; location.hash = ehLojista()?"lojas":"os"; };
-    sujo ? confirmar(`Sair sem salvar a OS? ${cliOk?"O cliente novo fica salvo, mas o resto":"O que foi preenchido"} vai ser perdido.`, sai) : sai(); };
+    const ap=n.modoApanha; const sai=async()=>{ if (cliOk){ try{ await nvSalvarCliente(true); toast("O cliente ficou salvo."); }catch(e){} } UI.nv=null; if (ap) apagarRascunhoNota(); location.hash = ap?"apanhas":ehLojista()?"lojas":"os"; };
+    (sujo||(ap&&nvTemConteudo(n))) ? confirmar(ap?`Jogar fora esta nota de apanha? ${cliOk?"O cliente novo fica salvo, mas o resto":"O que foi preenchido"} vai ser perdido.`:`Sair sem salvar a OS? ${cliOk?"O cliente novo fica salvo, mas o resto":"O que foi preenchido"} vai ser perdido.`, sai) : sai(); };
   nvRenderCli(); nvRenderServ();
   [["vei","veiculo"],["pla","placa"],["mot","motor"],["nmot","numMotor"],["pro","problema"],["eo","entObs"],["prev","previsao"]].forEach(([k,f])=>{ const e=$("#nv-"+k); if (e) e.oninput=()=>{ n[f]=e.value; nvAtualiza(); }; });
   maskPlaca($("#nv-pla")); maskMaiusc($("#nv-nmot"));
@@ -7107,6 +7126,8 @@ function formFunc(f){
 iniciar();
 })();
 
+/* rascunho da nota de apanha: guarda a cada toque/digitação na tela da nota */
+["input","click","change"].forEach(ev=>document.addEventListener(ev, ()=>{ if (typeof view!=="undefined" && view==="novaos" && UI.nv && UI.nv.modoApanha) setTimeout(guardarRascunhoNota, 50); }, true));
 /* ===== GALERIA: tocar numa foto abre todas daquela tela, e dá para PASSAR (◀ ▶ ou arrastando o dedo) ===== */
 (function(){
   const eFoto = img => img && img.tagName==="IMG" && !img.classList.contains("av") && !img.closest(".who,.me,.gal-ov") && (img.hasAttribute("data-blob") || /\/_blob\//.test(img.getAttribute("src")||""));
